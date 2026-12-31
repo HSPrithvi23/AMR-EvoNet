@@ -1,0 +1,13 @@
+pandas
+numpy
+matplotlib
+seaborn
+scikit-learn
+networkx
+biopython
+streamlit
+plotly
+snakemake
+pyyaml
+shap
+pytest
