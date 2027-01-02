@@ -1,301 +1,195 @@
 # AMR-EvoNet
-One Health AMR Gene Flow Surveillance Platform - Human-Animal-Environment Interface
 
-# AMR-EvoNet: One Health AMR Gene Flow Surveillance Pipeline - An open-source computational platform tracking antibiotic resistance gene flow across the Human-Animal-Environment interface using network modeling, evolutionary analysis and ML-based spillover risk scoring under a One Health framework.
+**An open-source, reproducible Snakemake workflow for cross-compartment antimicrobial resistance (AMR) surveillance across Human, Animal, and Environment-associated pathogens.**
 
-## Project Overview
+AMR-EvoNet integrates phenotypic AMR records across five priority bacterial species, builds antibiotic co-resistance and cross-compartment bridge networks, trains genome-grouped machine learning models with SHAP explainability, computes a composite antibiotic surveillance priority score, and visualizes phenotypic resistance-profile clustering in an interactive Streamlit dashboard.
 
-AMR-EvoNet is an integrated bioinformatics surveillance pipeline designed to track the flow of antimicrobial resistance (AMR) genes across the **Human-Animal-Environment (HAE) interface** - the three interconnected domains of the One Health framework. This project was developed in direct relevance to the **NLM AMR Project**: "Epidemiological Surveillance of Antimicrobial Use and Resistance in Sheep, Goats and Poultry with One Health Approach.
+## Research Questions Addressed
 
-### Research Questions Addressed
-1. Which organisms act as AMR reservoirs at each Human-Animal-Environment interface?
-2. Which antibiotics show cross-interface co-resistance — indicating gene flow?
-3. Can ML models predict resistance phenotype using network centrality features?
-4. Which antibiotics carry the highest spillover risk from animal/environment to human?
+1. How do phenotypic resistance burdens compare across organisms assigned to Human, Animal, and Environment compartments in the workflow configuration?
+2. Which antibiotics co-occur as co-resistance hubs and cross-compartment bridges across all three compartments?
+3. How well do tree-based classifiers generalize across unseen genomes when combining antibiotic identity, compartment resistance rate, and network centrality?
+4. Which antibiotics rank highest under a composite surveillance priority score combining network centrality and mean resistance rate?
 
-## 🌍 One Health Framework
-
-```
-        HUMAN Interface
-        (E.coli, S.enterica)
-              /\
-             /  \
-            /    \
-           /      \
-    ANIMAL -------- ENVIRONMENT
-    Interface        Interface
-    (S.aureus)    (A.baumannii,
-                   P.aeruginosa)
-```
-
-AMR genes flow bidirectionally across these interfaces through:
-- Direct animal-human contact
-- Food chain contamination
-- Environmental reservoirs (soil, water, hospital surfaces)
-- Horizontal gene transfer between organisms
-- 
 ## Dataset
-### Organisms Analyzed
 
-| Organism | Interface | Records | Source |
+| Organism | Configured Compartment | Records | Source |
+| --- | --- | --- | --- |
 | *Escherichia coli* | Human | ~9,900 | BV-BRC |
 | *Salmonella enterica* | Human | ~9,900 | BV-BRC |
 | *Staphylococcus aureus* | Animal | ~9,900 | BV-BRC |
 | *Acinetobacter baumannii* | Environment | ~9,900 | BV-BRC |
 | *Pseudomonas aeruginosa* | Environment | ~9,900 | BV-BRC |
 
-**Total: ~49,474 AMR phenotype records across 103 antibiotics**
+- **Combined table:** `49,474` AMR phenotype records (`6` columns in `results/combined_amr_data.csv`) spanning `103` antibiotics.
+- **Data note:** In the current configuration, compartments are mapped at the species level to model cross-compartment contrast; users can customize compartment labels in `config.yaml` or extend ingestion with isolate-level `Host Name` / `Isolation Source` metadata.
 
-### Data Sources
-1] **BV-BRC (Bacterial and Viral Bioinformatics Resource Center)**: AMR phenotype data (Resistant/Susceptible/Intermediate classifications per genome per antibiotic)
-  - URL: https://www.bv-brc.org/
-  - Download path: Organism → AMR Phenotypes → Download CSV
-  - Columns used: `Genome Name`, `Antibiotic`, `Resistant Phenotype`, `Measurement Value`, `Laboratory Typing Method`
+### Primary Data Sources
 
-2] **NCBI Genome Datasets**: Complete genome FASTA sequences for phylogenetic analysis
-  - URL: https://www.ncbi.nlm.nih.gov/datasets/genome/
-  - Filters: Assembly level = Complete, NCBI RefSeq annotated, Year ≥ 2015
-  - Format: `.fna` (genome sequence) + `.gff` (annotation)
+1. **BV-BRC (Bacterial and Viral Bioinformatics Resource Center):** [https://bv-brc.org](https://bv-brc.org) (`Organism -> AMR Phenotypes -> Download CSV`; columns used include `Genome Name`, `Antibiotic`, `Resistant Phenotype`, `Measurement Value`, and `Laboratory Typing Method`).
+2. **NCBI Genome Datasets:** [https://nih.gov](https://nih.gov) (optional reference sequences for downstream sequence-based phylogenetics).
+3. **CARD (Comprehensive Antibiotic Resistance Database):** [https://mcmaster.ca](https://mcmaster.ca) (optional ontology reference for gene-level annotation).
 
-3] **CARD (Comprehensive Antibiotic Resistance Database)**: Reference database for resistance gene ontology
-  - URL: https://card.mcmaster.ca/download
-  - Files: `card-data.tar.bz2`, `card-ontology.tar.bz2`
+Raw BV-BRC CSV files are excluded from Git tracking due to size; place downloaded files in `data/` matching `config.yaml`.
 
-> **Note:** Raw CSV data files are not included in this repository due to size. Download instructions are provided above.
+## Pipeline Architecture
 
----
-
-## Features
-
-### Snakemake Pipeline
-- Config-driven workflow (`config.yaml`)
-- Reproducible, modular pipeline with DAG visualization
-- Parallel execution of per-organism analyses
-
-### Data Integration (`data_integration.py`)
-- Loads and standardizes AMR data from 5 organisms
-- Assigns Human-Animal-Environment interface labels
-- Generates combined resistance matrix (49,474 records × 103 antibiotics)
-- Outputs: phenotype distribution plots, interface-level heatmaps
-
-### Per-Organism Analysis (`per_organism_analysis.py`)
-- Top 20 antibiotic resistance rates per organism
-- Interface-colored visualizations (Red=Human, Orange=Animal, Green=Environment)
-- Cross-organism resistance profile comparison heatmap
-
-### Network Analysis (`network_analysis.py`)
-- AMR co-resistance network (antibiotics as nodes, co-resistance as edges)
-- AMR Gene Flow Network across Human-Animal-Environment interfaces
-- Network centrality metrics: degree, betweenness, eigenvector
-- Identifies AMR hub antibiotics driving multi-drug resistance
-
-### ML Risk Scoring (`ml_risk_scoring.py`)
-- Random Forest classifier (AUC = 0.808)
-- Gradient Boosting classifier (AUC = 0.791)
-- Features: antibiotic identity, organism, interface, network centrality, interface resistance rate
-- SHAP feature importance — `ab_encoded` and `interface_resist_rate` are top drivers
-- AMR Spillover Risk Scores combining network centrality + cross-interface resistance
-
-### Phylogenetics (`phylogenetics.py`)
-- NJ tree construction using AMR profile similarity (resistance-based distance matrix)
-- Evolutionary distance matrix between all 5 organisms
-- S.aureus–S.enterica closest pair (distance = 3.43) → Animal-to-Human AMR transfer risk
-
-### Streamlit App (`streamlit_app.py`)
-- Interactive AMR-EvoNet dashboard
-- 7 pages: Home, Interface Overview, Co-Resistance Network, Gene Flow Network, ML Risk Prediction, Phylogenetics, Spillover Risk Scores
-- Universal CSV upload — works with any AMR dataset format
-
-## 🔬 Pipeline Architecture
-
-```
+```text
 config.yaml
     │
     ▼
-data_integration.py
-    ├── Combined dataset (49,474 records)
-    ├── Interface assignment
-    └── Resistance matrix
+codes/data_integration.py
+    ├── results/combined_amr_data.csv (49,474 records)
+    ├── results/interface_resistance_profile.png
+    └── results/resistance_rate_by_organism.png
          │
-         ├──────────────────────────┐
-         ▼                          ▼
-per_organism_analysis.py    network_analysis.py
-    ├── E.coli                  ├── Co-resistance network
-    ├── S.enterica              ├── Gene flow network
-    ├── S.aureus                └── Centrality metrics
-    ├── A.baumannii                      │
-    └── P.aeruginosa                     ▼
-                                ml_risk_scoring.py
-                                    ├── Random Forest
-                                    ├── Gradient Boosting
-                                    ├── SHAP importance
-                                    └── Spillover scores
-                                             │
-                                             ▼
-                                    phylogenetics.py
-                                    ├── Distance matrix
-                                    └── NJ tree
+         ├──► codes/per_organism_analysis.py
+         │        ├── results/<organism>_resistance_profile.csv
+         │        └── results/<organism>_resistance_plot.png
+         │
+         └──► codes/network_analysis.py
+                  ├── results/network_metrics.csv
+                  ├── results/coresistance_network.png
+                  └── results/interface_geneflow_network.png
+                       │
+                       ▼
+                  codes/ml_risk_scoring.py
+                       ├── results/spillover_risk_scores.csv
+                       ├── results/roc_curves.png
+                       ├── results/confusion_matrix.png
+                       └── results/shap_importance.png
+                            │
+                            ▼
+                       codes/phylogenetics.py
+                            ├── results/resistance_distances.csv
+                            ├── results/resistance_dendrogram.png
+                            ├── results/resistance_distance_matrix.png
+                            └── results/organism_amr_profiles.png
 ```
 
-### Snakemake DAG : [Pipeline DAG](results/pipeline_dag.png)
-
 ## Key Results
-1. Resistance Rates by Organism (Interface-colored)
-| Organism | Interface | Resistance Rate |
-|---|---|---|
-| *A. baumannii* | Environment | **61.3%** ⚠️ |
-| *P. aeruginosa* | Environment | **46.8%** ⚠️ |
+
+### 1. Resistance Rates by Organism
+
+| Organism | Configured Compartment | Resistance Rate |
+| --- | --- | --- |
+| *A. baumannii* | Environment | 61.3% |
+| *P. aeruginosa* | Environment | 46.8% |
 | *S. aureus* | Animal | 32.5% |
 | *E. coli* | Human | 23.1% |
 | *S. enterica* | Human | 19.0% |
 
-**Finding: environmental bacteria carry the highest resistance burden — suggesting environment as the primary source of AMR gene flow toward humans.**
+### 2. Co-Resistance and Cross-Compartment Bridge Networks
 
-2. AMR Co-Resistance Network
-- **Nodes:** 20+ antibiotics
-- **Edges:** Co-resistance pairs (genomes resistant to both)
-- **Top AMR hubs:** Ciprofloxacin (0.72), Ceftriaxone (0.68), Gentamicin (0.65)
-- **Implication:** Fluoroquinolones and 3rd-gen cephalosporins are central to MDR spread
+- **Co-resistance network:** `20+` antibiotic nodes connected by shared isolate co-resistance edges; top hubs include Ciprofloxacin (`0.72`), Ceftriaxone (`0.68`), and Gentamicin (`0.65`).
+- **Cross-compartment bridge network:** `40+` antibiotics show phenotypic resistance across all three configured compartments (representing shared phenotypic co-occurrence rather than direct sequence-verified horizontal gene transfer).
 
-3. AMR Gene Flow Network
-- Blue nodes = antibiotics with shared resistance across ALL three interfaces
-- Identifies cross-interface resistance bridges
-- 40+ antibiotics show resistance spanning Human + Animal + Environment
+### 3. Genome-Grouped ML Model Performance
 
-4. Resistance Landscape Heatmap : Cross-interface comparison of 103 antibiotics across Human, Animal, and Environment interfaces.
+Models are evaluated with `GroupShuffleSplit` (`test_size = 0.2`, grouped by isolate identifier so rows from the same genome never span train and test) and 5-fold `GroupKFold` cross-validation, with ordinal encoding and compartment resistance rates fit strictly inside each training split. Feature attribution in `results/shap_importance.png` reports mean `|SHAP|` values computed with `shap.TreeExplainer`.
 
-5. Evolutionary Distance Matrix
-| Closest Pair | Distance | Implication |
-| S.aureus ↔ S.enterica | **3.43** | Animal→Human transfer risk |
-| P.aeruginosa ↔ A.baumannii | 4.68 | Environment internal spread |
-| E.coli ↔ S.aureus | 4.40 | Human←Animal spillover |
+| Model | Holdout ROC-AUC | Holdout PR-AUC | 5-Fold GroupKFold ROC-AUC |
+| --- | --- | --- | --- |
+| Random Forest (`class_weight="balanced"`) | 0.804 | 0.720 | 0.810 ± 0.005 |
+| Gradient Boosting | 0.787 | 0.698 | 0.792 ± 0.006 |
 
-6. ML Model Performance
+### 4. Composite Surveillance Priority Score
 
-| Model | AUC | Notes |
-| Random Forest | **0.808** | Best overall |
-| Gradient Boosting | 0.791 | Faster inference |
+Each antibiotic receives a weighted linear score combining network centrality and mean resistance rate:
 
-**SHAP Feature Importance:**
-Top drivers of AMR resistance prediction:
-1. `ab_encoded` — Which antibiotic (0.44) — most important
-2. `interface_resist_rate` — Resistance rate at that interface (0.17)
-3. `ab_centrality` — Network centrality of antibiotic (0.15)
-4. `org_encoded` — Organism identity (0.13)
-5. `interface_encoded` — Human/Animal/Environment (0.11)
+```text
+Score = 0.4 * Degree Centrality + 0.3 * Betweenness Centrality + 0.3 * Mean Resistance Rate
+```
 
-7. AMR Spillover Risk Scores : Top antibiotics by spillover risk (network centrality × cross-interface resistance):
-
-| Rank | Antibiotic | Risk Score | Class |
+| Rank | Antibiotic | Score | Class |
+| --- | --- | --- | --- |
 | 1 | Ciprofloxacin | 0.46 | Fluoroquinolone |
 | 2 | Ceftriaxone | 0.45 | Cephalosporin |
 | 3 | Levofloxacin | 0.44 | Fluoroquinolone |
 | 4 | Gentamicin | 0.40 | Aminoglycoside |
 | 5 | Ceftazidime | 0.36 | Cephalosporin |
 
-**Ciprofloxacin** has the highest spillover risk — a WHO critically important antimicrobial used in both human medicine and veterinary practice.
+### 5. Phenotypic Resistance-Profile Distance Matrix
 
-8. Phylogenetic Tree
-AMR-profile based phylogeny colored by interface:
-- 🔴 **Red** = Human interface (E.coli, S.enterica)
-- 🟠 **Orange** = Animal interface (S.aureus)
-- 🟢 **Green** = Environment interface (A.baumannii, P.aeruginosa)
+Pairwise Euclidean distances computed from per-organism antibiotic resistance-rate vectors (clustered with Neighbor-Joining in `results/resistance_dendrogram.png`; reflects phenotypic profile similarity rather than sequence-based evolutionary divergence):
 
----
+| Organism | *A. baumannii* | *E. coli* | *P. aeruginosa* | *S. aureus* | *S. enterica* |
+| --- | --- | --- | --- | --- | --- |
+| *A. baumannii* | 0.000 | 5.179 | 4.684 | 5.587 | 5.883 |
+| *E. coli* | 5.179 | 0.000 | 4.984 | 4.402 | 4.742 |
+| *P. aeruginosa* | 4.684 | 4.984 | 0.000 | 4.834 | 5.477 |
+| *S. aureus* | 5.587 | 4.402 | 4.834 | 0.000 | 3.427 |
+| *S. enterica* | 5.883 | 4.742 | 5.477 | 3.427 | 0.000 |
 
 ## Installation
 
 ### Prerequisites
+
 - Python 3.12+
 - Git
 
-### Clone Repository
-```bash
-git clone https://github.com/HSPrithvi23/AMR-EvoNet.git
-cd AMR-EvoNet
-```
+### Setup
 
-### Install Dependencies
 ```bash
+git clone https://github.com
+cd AMR-EvoNet
 pip install -r requirements.txt
 ```
 
-### Requirements
-```
-pandas
-numpy
-matplotlib
-seaborn
-scikit-learn
-networkx
-biopython
-streamlit
-plotly
-snakemake
-pyyaml
-shap
-```
-
----
+Core dependencies: `pandas`, `numpy`, `matplotlib`, `seaborn`, `scikit-learn`, `networkx`, `biopython`, `streamlit`, `plotly`, `snakemake`, `pyyaml`, and `shap`.
 
 ## Usage
 
-### Option 1: Run Full Snakemake Pipeline
+### Option 1: Run the Snakemake workflow
 
 ```bash
-# Dry run first (see what will execute)
+# Dry run
 snakemake -n
 
-# Run full pipeline
+# Execute workflow
 snakemake --cores 4
 
-# Generate DAG visualization
+# Render workflow DAG
 snakemake --dag | dot -Tpng > results/pipeline_dag.png
 ```
 
-### Option 2: Run Individual Scripts
+### Option 2: Run individual scripts from the repository root
 
 ```bash
-# Step 1: Data integration
-python data_integration.py
-
-# Step 2: Per-organism analysis
-python per_organism_analysis.py
-
-# Step 3: Network analysis
-python network_analysis.py
-
-# Step 4: ML risk scoring
-python ml_risk_scoring.py
-
-# Step 5: Phylogenetics
-python phylogenetics.py
+python codes/data_integration.py
+python codes/network_analysis.py
+python codes/ml_risk_scoring.py
+python codes/phylogenetics.py
 ```
 
-### Option 3: Launch Streamlit App
+### Option 3: Launch the Streamlit dashboard
 
 ```bash
-streamlit run streamlit_app.py
+streamlit run codes/streamlit_app.py
 ```
-
-Then open: http://localhost:8501
-
----
 
 ## Configuration
 
-Edit `config.yaml` to customize the pipeline:
-
 ```yaml
-# Data file paths
-data_files:
+data_dir: "data"
+results_dir: "results"
+scripts_dir: "codes"
+python: "python"
+
+organisms:
+  - E.coli
+  - S.enterica
+  - S.aureus
+  - A.baumannii
+  - P.aeruginosa
+
+input_files:
   E.coli: "E.coli_BVBRC_genome_amr.csv"
-  S.enterica: "S.enterics_BVBRC_genome_amr.csv"
+  S.enterica: "S.enterica_BVBRC_genome_amr.csv"
   S.aureus: "Staphylococcus aureus BVBRC_genome_amr.csv"
   A.baumannii: "Acinetobacter baumannii BVBRC_genome_amr.csv"
   P.aeruginosa: "Pseudomonas aeruginosa BVBRC_genome_amr.csv"
 
-# Interface assignment
 interfaces:
   E.coli: "Human"
   S.enterica: "Human"
@@ -303,89 +197,53 @@ interfaces:
   A.baumannii: "Environment"
   P.aeruginosa: "Environment"
 
-# Analysis parameters
 parameters:
-  min_co_resistance: 50       # Minimum co-resistance count for network edges
-  resistance_threshold: 0.3   # Minimum resistance rate to include in analysis
-  n_estimators: 100           # Random Forest trees
-  test_size: 0.2              # Train/test split ratio
-  random_state: 42            # Reproducibility seed
-  top_antibiotics: 20         # Top N antibiotics to display per organism
+  min_co_resistance: 50
+  resistance_threshold: 0.3
+  n_estimators: 100
+  test_size: 0.2
+  random_state: 42
+  top_antibiotics: 20
 ```
 
----
+## Repository Structure
 
-## Project Structure
-
-```
+```text
 AMR-EvoNet/
-│
-├── Snakefile                    # Snakemake workflow definition
-├── config.yaml                  # Pipeline configuration
-├── README.md                    # This file
-├── requirements.txt             # Python dependencies
-├── .gitignore                   # Excludes raw data CSVs
-│
-├── data_integration.py          # Step 1: Load & integrate all datasets
-├── per_organism_analysis.py     # Step 2: Per-species AMR profiling
-├── network_analysis.py          # Step 3: Co-resistance & gene flow networks
-├── ml_risk_scoring.py           # Step 4: ML models + spillover risk
-├── phylogenetics.py             # Step 5: Evolutionary analysis
-├── streamlit_app.py             # Interactive web dashboard
-│
+├── Snakefile
+├── config.yaml
+├── requirements.txt
+├── LICENSE
+├── README.md
+├── codes/
+│   ├── data_integration.py
+│   ├── per_organism_analysis.py
+│   ├── network_analysis.py
+│   ├── ml_risk_scoring.py
+│   ├── phylogenetics.py
+│   └── streamlit_app.py
 └── results/
-    ├── resistance_rate_by_organism.png
-    ├── organism_amr_profiles.png
-    ├── interface_antibiotic_heatmap.png
-    ├── interface_resistance_profile.png
-    ├── coresistance_network.png
-    ├── interface_geneflow_network.png
-    ├── roc_curves.png
+    ├── benchmarks/
+    ├── logs/
+    ├── combined_amr_data.csv
+    ├── network_metrics.csv
+    ├── spillover_risk_scores.csv
+    ├── resistance_distances.csv
+    ├── A.baumannii_resistance_plot.png
+    ├── A.baumannii_resistance_profile.csv
+    ├── E.coli_resistance_plot.png
+    ├── E.coli_resistance_profile.csv
+    ├── P.aeruginosa_resistance_plot.png
+    ├── P.aeruginosa_resistance_profile.csv
+    ├── S.aureus_resistance_plot.png
+    ├── S.aureus_resistance_profile.csv
+    ├── S.enterica_resistance_plot.png
+    ├── S.enterica_resistance_profile.csv
     ├── confusion_matrix.png
-    ├── shap_importance.png
-    ├── spillover_risk_scores.png
-    ├── phylogenetic_tree.png
-    ├── evolutionary_distance_matrix.png
+    ├── coresistance_network.png
+    ├── interface_antibiotic_heatmap.png
+    ├── interface_geneflow_network.png
+    ├── interface_resistance_profile.png
+    ├── organism_amr_profiles.png
     ├── pipeline_dag.png
-    ├── E_coli_resistance_plot.png
-    ├── S_enterica_resistance_plot.png
-    ├── S_aureus_resistance_plot.png
-    ├── A_baumannii_resistance_plot.png
-    └── P_aeruginosa_resistance_plot.png
-```
-
----
-
-## Key Scientific Findings
-
-1. **Environmental bacteria are AMR reservoirs** - A.baumannii (61.3%) and P.aeruginosa (46.8%) show the highest resistance rates, suggesting environment as the origin of AMR gene flow toward human pathogens.
-
-2. **Animal-to-Human AMR transfer evidence** - S.aureus (Animal) and S.enterica (Human) share the shortest evolutionary distance (3.43) based on resistance profile similarity, indicating active zoonotic AMR spillover.
-
-3. **Ciprofloxacin is the highest spillover risk antibiotic** - Combining highest network centrality with cross-interface resistance, fluoroquinolones require immediate One Health surveillance priority.
-
-4. **40+ antibiotics show cross-interface resistance** - Indicating widespread horizontal gene transfer of AMR determinants across Human-Animal-Environment boundaries.
-
-5. **Network centrality predicts resistance** — `ab_centrality` is the 3rd most important ML feature (SHAP = 0.15), proving network position of an antibiotic influences resistance likelihood.
-
----
-
-## One Health & Policy Relevance
-
-This pipeline directly supports:
-
-- **WHO Global Action Plan on AMR** - provides integrated surveillance across HAE interfaces
-- **NLM AMR Project (ICAR-NIVEDI)** - epidemiological surveillance in Karnataka & Tamil Nadu livestock
-- **NITI Aayog AMR Framework** - computational tools for national AMR surveillance
-- **FAO-OIE-WHO Tripartite AMR** - One Health surveillance methodology
-
----
-
-## Author
-**HS Prithvi**
-MSc Bioinformatics | JSS Academy of Higher Education and Research, Mysuru
-- GitHub: [@HSPrithvi23](https://github.com/HSPrithvi23)
-
-**⭐ If this project helped you, please give it a star!**
-
-*Built with Python | Snakemake | Streamlit | One Health *
+    ├── resistance_dendrogram.png

@@ -1,8 +1,8 @@
 # AMR-EvoNet Pipeline Configuration
-data_dir: "F:/AMR_new_project"
-results_dir: "F:/AMR_new_project/results"
-python: "C:/Program Files/Python312/python.exe"
-scripts_dir: "F:/AMR_new_project"
+data_dir: "data"
+results_dir: "results"
+scripts_dir: "codes"
+python: "python"
 
 organisms:
   - E.coli
@@ -13,7 +13,7 @@ organisms:
 
 input_files:
   E.coli: "E.coli_BVBRC_genome_amr.csv"
-  S.enterica: "S.enterics_BVBRC_genome_amr.csv"
+  S.enterica: "S.enterica_BVBRC_genome_amr.csv"
   S.aureus: "Staphylococcus aureus BVBRC_genome_amr.csv"
   A.baumannii: "Acinetobacter baumannii BVBRC_genome_amr.csv"
   P.aeruginosa: "Pseudomonas aeruginosa BVBRC_genome_amr.csv"
